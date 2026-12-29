@@ -61,7 +61,8 @@ function editProfile() {
   theme.onchange = () => setTheme(theme.value);
   file.onchange = async () => { const f = file.files[0]; if (!f || !['image/jpeg', 'image/png'].includes(f.type) || f.size > 5 * 1024 * 1024) return alert('Только JPG или PNG до 5 МБ'); const i = await createImageBitmap(f), c = h('canvas', { width: 160, height: 160 }), s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 160, 160); avatar = c.toDataURL('image/jpeg', .8); preview.replaceChildren(av({ ...me, avatar })); };
   const field = (label, input) => h('label', { className: 'profile-field' }, h('span', {}, label), input);
-  screen(h('div', { className: 'profile-top' }, btn('‹  Чаты', backToList, 'q back-button'), h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, 'Профиль'))),
+  const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
+  screen(h('div', { className: 'profile-top' }, back, h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, 'Профиль'))),
     h('section', { className: 'profile-card' }, h('div', { className: 'profile-card-head' }, preview, h('div', {}, h('h2', {}, me.name || me.username || 'Твой профиль'), h('p', {}, me.username ? '@' + me.username : 'Добавь имя и юзернейм'))),
       h('div', { className: 'profile-fields' }, field('Юзернейм', u), field('Имя', n), field('О себе', bio)),
       field('Фотография · JPG или PNG, до 5 МБ', file),
@@ -72,14 +73,15 @@ function editProfile() {
   }), me.username && btn('Выйти', async () => { await db.auth.signOut(); location.reload(); }, 'q'))));
 }
 function viewProfile(p) {
-  screen([btn('‹  Чаты', backToList, 'q back-button'), h('b', {}, p.name || p.username)], [av(p), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
+  const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
+  screen([back, h('b', {}, p.name || p.username)], [av(p), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
     p.id !== me.id && btn('Написать', () => direct(p))]);
 }
 
 // --- список, поиск, создание ---
 async function list() {
   open = null; seq++;
-  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles(*))'));
+  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles!members_user_id_fkey(*))'));
   const q = h('input', { placeholder: 'Найти по юзернейму' }), found = h('div');
   found.className = 'search-results';
   q.autocomplete = 'off';
@@ -137,7 +139,7 @@ async function invite() {
 let box, rec;
 async function draw(fresh) {
   const c = open, n = ++seq, key = await chatKey(c.members.find(m => m.user_id === me.id));
-  const rows = ok(await db.from('messages').select('*, profiles(*), reactions(*)').eq('chat_id', c.id).order('created_at', { ascending: false }).limit(100)).reverse();
+  const rows = ok(await db.from('messages').select('*, profiles!messages_sender_fkey(*), reactions(*)').eq('chat_id', c.id).order('created_at', { ascending: false }).limit(100)).reverse();
   const items = await Promise.all(rows.map(async m => {
     let content;
     try {
@@ -161,7 +163,8 @@ async function draw(fresh) {
     ok(await db.from('messages').insert({ chat_id: c.id, kind: 'text', iv: b64(iv), body: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(t.slice(0, 4000)))) })); text.value = ''; draw(); };
   text.onkeydown = e => e.key === 'Enter' && send();
   const canPost = c.type !== 'channel' || c.owner === me.id;
-  screen([btn('‹  Чаты', backToList, 'q back-button'), h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), c.type !== 'direct' && c.owner === me.id && btn('Добавить', invite, 'q')],
+  const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
+  screen([back, h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), c.type !== 'direct' && c.owner === me.id && btn('Добавить', invite, 'q')],
     items, canPost ? h('footer', {}, text, btn('🎤', e => record('voice', key, e.target), 'q'), btn('⭕', e => record('circle', key, e.target), 'q'), btn('➤', send)) : null);
   box = app.querySelector('main'); box.scrollTop = box.scrollHeight;
 }
