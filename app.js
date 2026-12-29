@@ -61,13 +61,31 @@ async function list() {
   open = null; seq++;
   const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles(*))'));
   const q = h('input', { placeholder: 'Найти по юзернейму' }), found = h('div');
+  found.className = 'search-results';
+  q.autocomplete = 'off';
+  const row = (p, title, sub, go) => h('div', { className: 'row chat-row', role: 'button', tabIndex: 0,
+      onclick: go, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } },
+    av(p), h('div', { className: 'chat-copy' }, h('b', {}, title), h('span', {}, sub)), h('span', { className: 'row-arrow', 'aria-hidden': true }, '›'));
   q.onchange = async () => { const s = q.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (!s) return found.replaceChildren();
-    const r = ok(await db.from('profiles').select().ilike('username', s + '%').limit(10)); found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => viewProfile(p)))); if (!r.length) found.append('Никого не нашли'); };
-  const row = (p, title, sub, go) => h('div', { className: 'row', onclick: go }, av(p), h('div', {}, h('b', {}, title), h('div', {}, sub)));
-  screen(h('b', {}, 'Чаты'), [q, found, chats.map(c => { const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null;
-      const title = other ? other.name || other.username : c.title; return row(other || { name: title }, title, { direct: 'Личный чат', group: 'Группа', channel: 'Канал' }[c.type], () => { open = { ...c, title, other }; draw(true); }); }),
-    !chats.length && h('p', { className: 'dim' }, 'Найди друга по юзернейму и напиши первым')],
-    h('nav', {}, btn('Новая группа', () => create('group'), 'q'), btn('Новый канал', () => create('channel'), 'q'), btn('Профиль', editProfile)));
+    const r = ok(await db.from('profiles').select().ilike('username', s + '%').limit(10));
+    found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => viewProfile(p))));
+    if (!r.length) found.append(h('p', { className: 'search-empty' }, 'Никого не нашли')); };
+  const listHeader = h('div', { className: 'list-heading' },
+    h('div', {}, h('span', { className: 'eyebrow' }, 'ЛИЧНОЕ ОБЩЕНИЕ'), h('h1', {}, 'Чаты')));
+  const search = h('label', { className: 'search-box' }, h('span', { className: 'search-icon', 'aria-hidden': true }, '⌕'), q);
+  const chatRows = chats.map(c => { const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null;
+      const title = other ? other.name || other.username : c.title;
+      return row(other || { name: title }, title, { direct: 'Личный чат', group: 'Группа', channel: 'Канал' }[c.type], () => { open = { ...c, title, other }; draw(true); }); });
+  const chatList = h('div', { className: 'chat-list' }, chatRows);
+  const empty = !chats.length && h('div', { className: 'empty-chats' }, h('span', { className: 'empty-mark', 'aria-hidden': true }, '✦'),
+    h('b', {}, 'Пока тихо'), h('p', {}, 'Найди человека по юзернейму, чтобы начать разговор.'));
+  const action = (symbol, label, run) => { const b = btn(symbol, run, 'rail-action'); b.title = label; b.setAttribute('aria-label', label); return b; };
+  const profileButton = btn(av(me), editProfile, 'rail-profile'); profileButton.title = 'Мой профиль'; profileButton.setAttribute('aria-label', 'Мой профиль');
+  screen(h('div', { className: 'brand' }, h('span', { className: 'brand-mark', 'aria-hidden': true }, '◌'), h('b', {}, 'Круг')),
+    [listHeader, search, found, h('div', { className: 'list-subhead' }, h('span', {}, 'Все диалоги'), h('span', { className: 'chat-count' }, String(chats.length))), chatList, empty],
+    h('nav', { className: 'app-rail', 'aria-label': 'Действия' }, action('⌕', 'Найти людей', () => q.focus()),
+      action('+', 'Новая группа', () => create('group')), action('▤', 'Новый канал', () => create('channel')),
+      h('div', { className: 'rail-spacer' }), profileButton));
 }
 async function makeChat(type, title, others) {
   const chat = ok(await db.from('chats').insert({ type, title }).select().single());
