@@ -1,0 +1,134 @@
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY), app = document.getElementById('app');
+let me, priv, open = null, seq = 0; const media = {};
+// всё через textContent: защита от XSS
+function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
+const btn = (t, onclick, className = '') => h('button', { onclick, className, type: 'button' }, t);
+const av = p => p?.avatar ? h('img', { className: 'av', src: p.avatar, alt: '' }) : h('div', { className: 'av' }, (p?.name || p?.username || '#')[0].toUpperCase());
+const ok = r => { if (r.error) { alert(r.error.message); throw r.error; } return r.data; };
+const screen = (head, body, foot) => app.replaceChildren(h('header', {}, head), h('main', {}, body), foot || '');
+
+// --- шифрование ---
+const b64 = b => { let s = ''; new Uint8Array(b).forEach(c => s += String.fromCharCode(c)); return btoa(s); };
+const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const EC = { name: 'ECDH', namedCurve: 'P-256' }, AES = { name: 'AES-GCM', length: 256 };
+const rnd = () => crypto.getRandomValues(new Uint8Array(12));
+const shared = async pub => crypto.subtle.deriveKey({ name: 'ECDH', public: await crypto.subtle.importKey('jwk', pub, EC, true, []) }, priv, AES, false, ['wrapKey', 'unwrapKey']);
+function idb(mode, fn) { return new Promise((res, rej) => { const o = indexedDB.open('krug', 1); o.onupgradeneeded = () => o.result.createObjectStore('k'); o.onsuccess = () => { const r = fn(o.result.transaction('k', mode).objectStore('k')); r.onsuccess = () => res(r.result); r.onerror = rej; }; o.onerror = rej; }); }
+async function newKeys(id) { const k = await crypto.subtle.generateKey(EC, false, ['deriveKey']); const pair = { priv: k.privateKey, pub: await crypto.subtle.exportKey('jwk', k.publicKey) }; await idb('readwrite', s => s.put(pair, id)); return pair; }
+async function chatKey(m) { return crypto.subtle.unwrapKey('raw', un(m.key), await shared(m.wpub), { name: 'AES-GCM', iv: un(m.iv) }, AES, true, ['encrypt', 'decrypt']); }
+async function addMember(chat, key, p) { const iv = rnd(); const w = await crypto.subtle.wrapKey('raw', key, await shared(p.pub), { name: 'AES-GCM', iv }); ok(await db.from('members').insert({ chat_id: chat, user_id: p.id, key: b64(w), iv: b64(iv), wpub: me.pub })); }
+
+// --- вход по коду ---
+function login() {
+  const mail = h('input', { type: 'email', placeholder: 'Почта' }), code = h('input', { placeholder: 'Код из письма', inputMode: 'numeric', maxLength: 6 });
+  let captchaToken; const cap = h('div');
+  if (TURNSTILE_KEY) document.head.append(h('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: () => turnstile.render(cap, { sitekey: TURNSTILE_KEY, callback: t => captchaToken = t }) }));
+  screen(h('b', {}, 'Круг'), [mail, cap, btn('Получить код', async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); alert('Код отправлен'); }),
+    code, btn('Войти', async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); })]);
+}
+async function start() {
+  const { data } = await db.auth.getSession(); if (!data.session) return login();
+  const id = data.session.user.id; me = ok(await db.from('profiles').select().eq('id', id).maybeSingle());
+  let pair = await idb('readonly', s => s.get(id));
+  if (!pair) {
+    if (me && !confirm('На этом устройстве нет твоего ключа. Создать новый? Старые чаты здесь не откроются.')) return db.auth.signOut().then(login);
+    pair = await newKeys(id); if (me) ok(await db.from('profiles').update({ pub: pair.pub }).eq('id', id));
+  }
+  priv = pair.priv;
+  if (!me) { me = { id, pub: pair.pub }; return editProfile(); }
+  me.pub = pair.pub; list();
+  db.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, () => open ? draw() : null).subscribe();
+}
+
+// --- профиль ---
+function editProfile() {
+  const u = h('input', { placeholder: 'Юзернейм (a-z, 0-9, _)', value: me.username || '' }), n = h('input', { placeholder: 'Имя', value: me.name || '', maxLength: 40 }),
+    bio = h('textarea', { placeholder: 'О себе', value: me.bio || '', maxLength: 200 }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png' });
+  let avatar = me.avatar || null;
+  file.onchange = async () => { const f = file.files[0]; if (!f || !['image/jpeg', 'image/png'].includes(f.type) || f.size > 5 * 1024 * 1024) return alert('Только JPG или PNG до 5 МБ'); const i = await createImageBitmap(file.files[0]), c = h('canvas', { width: 160, height: 160 }), s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 160, 160); avatar = c.toDataURL('image/jpeg', .8); };
+  screen(h('b', {}, 'Мой профиль'), [u, n, bio, file, btn('Сохранить', async () => {
+    const row = { id: me.id, username: u.value.trim().toLowerCase(), name: n.value.trim(), bio: bio.value.trim(), avatar, pub: me.pub };
+    ok(await db.from('profiles').upsert(row)); me = row; start();
+  }), me.username && btn('Выйти из аккаунта', async () => { await db.auth.signOut(); location.reload(); }, 'q')]);
+}
+function viewProfile(p) {
+  screen([btn('‹', list, 'q'), h('b', {}, p.name || p.username)], [av(p), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
+    p.id !== me.id && btn('Написать', () => direct(p))]);
+}
+
+// --- список, поиск, создание ---
+async function list() {
+  open = null; seq++;
+  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles(*))'));
+  const q = h('input', { placeholder: 'Найти по юзернейму' }), found = h('div');
+  q.onchange = async () => { const s = q.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (!s) return found.replaceChildren();
+    const r = ok(await db.from('profiles').select().ilike('username', s + '%').limit(10)); found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => viewProfile(p)))); if (!r.length) found.append('Никого не нашли'); };
+  const row = (p, title, sub, go) => h('div', { className: 'row', onclick: go }, av(p), h('div', {}, h('b', {}, title), h('div', {}, sub)));
+  screen(h('b', {}, 'Чаты'), [q, found, chats.map(c => { const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null;
+      const title = other ? other.name || other.username : c.title; return row(other || { name: title }, title, { direct: 'Личный чат', group: 'Группа', channel: 'Канал' }[c.type], () => { open = { ...c, title, other }; draw(true); }); }),
+    !chats.length && h('p', { className: 'dim' }, 'Найди друга по юзернейму и напиши первым')],
+    h('nav', {}, btn('Новая группа', () => create('group'), 'q'), btn('Новый канал', () => create('channel'), 'q'), btn('Профиль', editProfile)));
+}
+async function makeChat(type, title, others) {
+  const chat = ok(await db.from('chats').insert({ type, title }).select().single());
+  const key = await crypto.subtle.generateKey(AES, true, ['encrypt', 'decrypt']);
+  for (const p of [me, ...others]) await addMember(chat.id, key, p);
+}
+async function direct(p) {
+  const all = ok(await db.from('chats').select('*, members(user_id)').eq('type', 'direct'));
+  if (!all.some(c => c.members.some(m => m.user_id === p.id))) await makeChat('direct', null, [p]);
+  list();
+}
+async function create(type) { const t = prompt('Название'); if (t?.trim()) { await makeChat(type, t.trim().slice(0, 40), []); list(); } }
+async function invite() {
+  const u = prompt('Юзернейм участника'); if (!u) return;
+  const p = ok(await db.from('profiles').select().eq('username', u.replace('@', '').toLowerCase()).maybeSingle()); if (!p) return alert('Не найден');
+  await addMember(open.id, await chatKey(open.members.find(m => m.user_id === me.id)), p); alert('Добавлен');
+}
+
+// --- чат ---
+let box, rec;
+async function draw(fresh) {
+  const c = open, n = ++seq, key = await chatKey(c.members.find(m => m.user_id === me.id));
+  const rows = ok(await db.from('messages').select('*, profiles(*), reactions(*)').eq('chat_id', c.id).order('created_at', { ascending: false }).limit(100)).reverse();
+  const items = await Promise.all(rows.map(async m => {
+    let content;
+    try {
+      const dec = data => crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(m.iv) }, key, data);
+      if (m.kind === 'text') content = new TextDecoder().decode(await dec(un(m.body)));
+      else { media[m.id] ||= URL.createObjectURL(new Blob([await dec(await ok(await db.storage.from('media').download(m.body)).arrayBuffer())], { type: m.mime }));
+        content = h(m.kind === 'voice' ? 'audio' : 'video', { src: media[m.id], controls: true, playsInline: true }); }
+    } catch { content = 'Не удалось расшифровать'; }
+    const counts = {}; m.reactions.forEach(r => counts[r.emoji] = (counts[r.emoji] || 0) + 1);
+    const picker = h('div', { hidden: true }, ['❤️', '👍', '😂', '🔥', '😢'].map(e => btn(e, async ev => { ev.stopPropagation();
+      const mine = m.reactions.find(r => r.user_id === me.id);
+      ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); }, 'q')));
+    return h('div', { className: 'msg' + (m.sender === me.id ? ' me' : ''), onclick: () => picker.hidden = !picker.hidden },
+      c.type === 'group' && h('small', { onclick: () => viewProfile(m.profiles) }, m.profiles.name || m.profiles.username), content,
+      h('small', {}, Object.entries(counts).map(([e, k]) => e + ' ' + k).join('  ')), picker);
+  }));
+  if (n !== seq) return;
+  if (!fresh) return box.replaceChildren(...items);
+  const text = h('input', { placeholder: 'Сообщение' });
+  const send = async () => { const t = text.value.trim(); if (!t) return; const iv = rnd();
+    ok(await db.from('messages').insert({ chat_id: c.id, kind: 'text', iv: b64(iv), body: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(t.slice(0, 4000)))) })); text.value = ''; draw(); };
+  text.onkeydown = e => e.key === 'Enter' && send();
+  const canPost = c.type !== 'channel' || c.owner === me.id;
+  screen([btn('‹', () => { rec?.cancel(); list(); }, 'q'), h('b', { onclick: () => c.other && viewProfile(c.other) }, c.title), c.type !== 'direct' && c.owner === me.id && btn('Добавить', invite, 'q')],
+    items, canPost ? h('footer', {}, text, btn('🎤', e => record('voice', key, e.target), 'q'), btn('⭕', e => record('circle', key, e.target), 'q'), btn('➤', send)) : null);
+  box = app.querySelector('main'); box.scrollTop = box.scrollHeight;
+}
+// первое нажатие начинает запись, второе отправляет
+async function record(kind, key, button) {
+  if (rec) return rec.stop();
+  const chat = open.id, stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === 'circle' && { facingMode: 'user', width: 480, height: 480 } });
+  const r = new MediaRecorder(stream, { videoBitsPerSecond: 500000, audioBitsPerSecond: 64000 }), parts = []; let send = true;
+  const preview = kind === 'circle' && h('video', { srcObject: stream, muted: true, autoplay: true, playsInline: true }); if (preview) box.append(preview);
+  const timer = setTimeout(() => r.stop(), 60000);
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = async () => { clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); preview && preview.remove(); rec = null; button.textContent = kind === 'voice' ? '🎤' : '⭕'; if (!send) return;
+    const iv = rnd(), path = chat + '/' + crypto.randomUUID(), data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await new Blob(parts).arrayBuffer());
+    ok(await db.storage.from('media').upload(path, new Blob([data]), { contentType: 'application/octet-stream' })); ok(await db.from('messages').insert({ chat_id: chat, kind, mime: r.mimeType, iv: b64(iv), body: path })); if (open?.id === chat) draw(); };
+  rec = { stop: () => r.stop(), cancel: () => { send = false; r.stop(); } }; button.textContent = '⏹'; r.start();
+}
+start();

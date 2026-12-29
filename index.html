@@ -1,0 +1,25 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com;frame-src https://challenges.cloudflare.com;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data:;media-src blob: mediastream:;connect-src https://*.supabase.co wss://*.supabase.co">
+<meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<title>Круг</title><link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#e9ecfb;--card:#fff;--ink:#181a36;--dim:#6b6f91;--acc:#5140e8;--hot:#ff6f91}
+@media(prefers-color-scheme:dark){:root{--bg:#141530;--card:#20224a;--ink:#f0f1ff;--dim:#a2a6d0;--acc:#7b6cff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px Onest,system-ui,sans-serif}
+#app{max-width:640px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header,footer,nav{display:flex;gap:8px;padding:10px;align-items:center}header b{flex:1;font-size:22px;font-weight:800}
+main{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:2px solid transparent;border-radius:14px;padding:11px;width:100%;min-width:0}
+input:focus,textarea:focus{border-color:var(--acc);outline:0}
+button{font:600 15px Onest,system-ui;border:0;border-radius:14px;padding:11px 14px;background:var(--acc);color:#fff;cursor:pointer}
+button.q{background:var(--card);color:var(--ink)}nav button{flex:1}
+.row{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:20px;padding:10px;cursor:pointer}
+.av{width:48px;height:48px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--hot));display:grid;place-items:center;color:#fff;font-weight:800;object-fit:cover}
+.msg{max-width:80%;align-self:flex-start;background:var(--card);padding:9px 13px;border-radius:20px 20px 20px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.me{align-self:flex-end;background:var(--acc);color:#fff;border-radius:20px 20px 4px 20px}
+.msg small{display:block;opacity:.7;font-size:12px}video{width:220px;height:220px;border-radius:50%;object-fit:cover;border:3px solid var(--hot)}audio{max-width:100%}
+.dim{color:var(--dim);text-align:center}
+</style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="config.js"></script><script src="app.js"></script></body></html>
