@@ -6,9 +6,9 @@ document.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY), app = document.getElementById('app');
 let me, priv, open = null, seq = 0; const media = {};
 let selected = null, actionBar = null;
-const themes = { light: 'Светлая', dark: 'Тёмная', lavender: 'Лавандовая', sea: 'Морская' };
-function setTheme(theme) { const value = themes[theme] ? theme : 'light'; document.body.dataset.theme = value; localStorage.setItem('krug-theme', value); }
-setTheme(localStorage.getItem('krug-theme') || 'light');
+const themes = { dark: 'Telegram', ocean: 'Ocean', violet: 'Violet', sunset: 'Sunset', day: 'Day' };
+function setTheme(theme) { const value = themes[theme] ? theme : 'dark'; document.body.dataset.theme = value; localStorage.setItem('krug-theme', value); }
+setTheme(localStorage.getItem('krug-theme') || 'dark');
 // всё через textContent: защита от XSS
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
 const btn = (t, onclick, className = '') => h('button', { onclick, className, type: 'button' }, t);
@@ -141,6 +141,7 @@ function settings() {
     item('👤 ' + tr('Профиль'), () => { enterSubView(); editProfile(); }),
     item('🔑 ' + tr('Сменить пароль'), async () => { const v = await ask(tr('Сменить пароль'), { input: tr('Пароль (от 8 символов)'), type: 'password' }); if (v) await savePassword(v); }),
     item('💻 ' + tr('Устройства'), () => { enterSubView(); devices(); }),
+    h('label', { className: 'item' }, '🎨', themeSelect()),
     h('label', { className: 'item' }, '🌐', langSelect()),
     item(tr('Выйти'), async () => { await db.auth.signOut(); location.reload(); }, 'item danger')]);
 }
@@ -165,7 +166,7 @@ function editProfile() {
   let avatar = me.avatar || null;
   const pass = !me.username && h('input', { type: 'password', placeholder: tr('Пароль (от 8 символов)'), autocomplete: 'new-password' });
   const preview = h('div', { className: 'profile-avatar' }, av(me)), theme = h('select', { className: 'theme-select', 'aria-label': 'Цвет оформления' },
-    ...Object.entries(themes).map(([value, title]) => h('option', { value, selected: (document.body.dataset.theme || 'light') === value }, title)));
+    ...Object.entries(themes).map(([value, title]) => h('option', { value, selected: (document.body.dataset.theme || 'dark') === value }, title)));
   theme.onchange = () => setTheme(theme.value);
   file.onchange = async () => { const f = file.files[0]; if (!f || !['image/jpeg', 'image/png'].includes(f.type) || f.size > 5 * 1024 * 1024) return toast('Только JPG или PNG до 5 МБ'); const i = await createImageBitmap(f), c = h('canvas', { width: 160, height: 160 }), s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 160, 160); avatar = c.toDataURL('image/jpeg', .8); preview.replaceChildren(av({ ...me, avatar })); };
   preview.onclick = () => file.click(); preview.title = 'Сменить фото';
@@ -205,6 +206,8 @@ async function devices() {
   }));
   screen([btn('‹', backToList, 'back-button'), h('b', {}, tr('Устройства'))], rows);
 }
+function themeSelect() { const e = h('select', {}, Object.entries(themes).map(([value, t]) => h('option', { value, selected: document.body.dataset.theme === value }, t))); e.onchange = () => setTheme(e.value); return e; }
+
 // --- список, поиск, создание ---
 const wide = matchMedia('(min-width: 900px)'); let tab = 'all';
 wide.onchange = () => { if (me?.username && !open) list(); };
@@ -223,7 +226,9 @@ async function list(keep) {
     av(p), h('div', { className: 'chat-copy' }, h('b', {}, title, time && h('time', {}, hm(time))), h('span', {}, sub)));
   const items = await Promise.all(chats.map(async c => {
     const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null, title = other ? other.name || other.username : c.title;
-    return { type: c.type, node: row(other || { name: title }, title, await preview(c), () => { rec?.cancel(); enterSubView(); open = { ...c, title, other }; draw(true); }, c.messages[0]?.created_at) };
+    const item = { type: c.type, node: row(other || { name: title }, title, await preview(c), e => { rec?.cancel(); document.querySelector('.row.sel')?.classList.remove('sel'); e?.currentTarget?.classList.add('sel'); enterSubView(); open = { ...c, title, other }; draw(true); }, c.messages[0]?.created_at) };
+    if (open?.id === c.id) item.node.classList.add('sel');
+    return item;
   }));
   const chatList = h('div', { className: 'chat-list' }), tabs = h('div', { className: 'tabs' });
   const show = () => {
@@ -237,9 +242,8 @@ async function list(keep) {
     if (s !== q.value.toLowerCase().replace(/[^a-z0-9_]/g, '')) return;
     found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => { enterSubView(); viewProfile(p); }))); };
   const pencil = btn('✏️', () => { const close = sheet(btn('👥 ' + tr('Новая группа'), () => { close(); create('group'); }), btn('📢 ' + tr('Новый канал'), () => { close(); create('channel'); }), btn(tr('Отмена'), () => close())); }, 'fab');
-  const nav = (icon, title, run) => { const b = btn(icon, run); b.title = title; return b; };
-  screen(h('b', {}, 'Круг'), [q, tabs, found, chatList, !chats.length && h('p', { className: 'empty-chats' }, tr('Найди человека по юзернейму, чтобы начать разговор.'))],
-    h('div', { className: 'bottom' }, pencil, h('nav', { className: 'app-rail' }, nav('💬', tr('Чаты'), () => list()), nav('⚙️', tr('Настройки'), () => { enterSubView(); settings(); }))), true);
+  const menu = btn('☰', () => { const close = sheet(...[['⚙️ ', tr('Настройки'), () => { enterSubView(); settings(); }], ['👥 ', tr('Новая группа'), () => create('group')], ['📢 ', tr('Новый канал'), () => create('channel')]].map(([i, t, run]) => btn(i + t, () => { close(); run(); }, 'item'))); }, 'back-button');
+  screen([menu, h('b', {}, 'Круг')], [q, tabs, found, chatList, !chats.length && h('p', { className: 'empty-chats' }, tr('Найди человека по юзернейму, чтобы начать разговор.'))], h('div', { className: 'bottom' }, pencil), true);
 }
 async function makeChat(type, title, others) {
   const chat = ok(await db.from('chats').insert({ type, title }).select().single());
@@ -318,12 +322,18 @@ async function draw(fresh) {
   const canPost = c.type !== 'channel' || c.owner === me.id;
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
   const more = btn('⋮', () => { const close = sheet(c.type !== 'direct' && c.owner === me.id && btn(tr('Добавить участника'), () => { close(); invite(); }), btn(c.type === 'direct' || c.owner === me.id ? tr('Удалить чат') : tr('Покинуть чат'), () => { close(); removeChat(c); }, 'danger')); }, 'back-button');
-  screen([back, av(c.other || { name: c.title }), h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), more],
+  back.classList.add('nav');
+  const smile = btn('☺', () => { const close = sheet(h('div', { className: 'emojis' }, [...'😀😂🥲😊😍😘😎🤔😴😭😡👍👎👏🙏🔥🎉💔💯👀🤝✨'].map(e => btn(e, () => { close(); text.value += e; text.focus(); })), btn('❤️', () => { close(); text.value += '❤️'; text.focus(); }))); });
+  const down = btn('↓', () => box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }), 'down'); down.hidden = true;
+  const find = btn('🔍', async () => { const s = await ask(tr('Поиск'), { input: tr('Сообщение') }); if (s == null) return; [...box.children].forEach(x => x.hidden = !x.textContent.toLowerCase().includes(s.toLowerCase())); }, 'back-button');
+  screen([back, av(c.other || { name: c.title }), h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title, h('small', {}, c.other ? '@' + c.other.username : c.type === 'channel' ? tr('Каналы') : tr('Группы'))), find, more],
     items, canPost ? h('footer', {}, icon('<path d="M6 6l12 12M18 6L6 18"/>', tr('Отменить запись'), () => rec?.cancel(), 'cancel'), icon('<path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>', tr('Файл'), () => attach(c.id, key)), text,
-      icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', tr('Голосовое'), e => record('voice', key, e.currentTarget), 'rec'),
+      smile,
+      icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', tr('Голосовое'), e => record('voice', key, e.currentTarget), 'rec mic'),
       icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>', tr('Кружок'), e => record('circle', key, e.currentTarget), 'rec'),
-      icon('<path d="M12 19V5M6 11l6-6 6 6"/>', tr('Отправить'), send, 'send')) : null);
+      icon('<path d="M12 19V5M6 11l6-6 6 6"/>', tr('Отправить'), send, 'send'), down) : null);
   box = app.querySelector('main'); box.scrollTop = box.scrollHeight;
+  box.onscroll = () => down.hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 200;
 }
 // первое нажатие начинает запись, второе отправляет
 async function record(kind, key, button) {
