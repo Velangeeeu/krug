@@ -1,3 +1,8 @@
+const lang = localStorage.getItem('krug-lang') || 'ru';
+const WORDS = {"Почта": ["Email", "E-Mail"], "Код из письма": ["Code from email", "Code aus der E-Mail"], "Получить код": ["Get code", "Code anfordern"], "Войти": ["Sign in", "Anmelden"], "Код отправлен": ["Code sent", "Code gesendet"], "Юзернейм (a-z, 0-9, _)": ["Username (a-z, 0-9, _)", "Benutzername (a-z, 0-9, _)"], "Юзернейм": ["Username", "Benutzername"], "Имя": ["Name", "Name"], "О себе": ["Bio", "Über mich"], "Профиль": ["Profile", "Profil"], "Сохранить изменения": ["Save changes", "Speichern"], "Выйти": ["Log out", "Abmelden"], "Написать": ["Message", "Schreiben"], "Поиск": ["Search", "Suchen"], "Все": ["All", "Alle"], "Личные": ["Personal", "Privat"], "Группы": ["Groups", "Gruppen"], "Каналы": ["Channels", "Kanäle"], "Новая группа": ["New group", "Neue Gruppe"], "Новый канал": ["New channel", "Neuer Kanal"], "Найди человека по юзернейму, чтобы начать разговор.": ["Find someone by username to start chatting.", "Suche einen Benutzernamen, um zu chatten."], "Сообщение": ["Message", "Nachricht"], "Голосовое": ["Voice message", "Sprachnachricht"], "Кружок": ["Video message", "Videonachricht"], "Отправить": ["Send", "Senden"], "Отменить запись": ["Cancel recording", "Aufnahme abbrechen"], "Отмена": ["Cancel", "Abbrechen"], "Готово": ["Done", "Fertig"], "📋 Копировать": ["📋 Copy", "📋 Kopieren"], "Скопировано": ["Copied", "Kopiert"], "↪ Переслать": ["↪ Forward", "↪ Weiterleiten"], "Переслать в…": ["Forward to…", "Weiterleiten an…"], "🗑 Удалить": ["🗑 Delete", "🗑 Löschen"], "Удалить сообщение?": ["Delete message?", "Nachricht löschen?"], "Оно исчезнет у всех.": ["It will disappear for everyone.", "Sie verschwindet für alle."], "Удалить": ["Delete", "Löschen"], "Удалить чат": ["Delete chat", "Chat löschen"], "Удалить чат?": ["Delete chat?", "Chat löschen?"], "Покинуть чат": ["Leave chat", "Chat verlassen"], "Покинуть чат?": ["Leave chat?", "Chat verlassen?"], "Покинуть": ["Leave", "Verlassen"], "Добавить участника": ["Add member", "Mitglied hinzufügen"], "Добавить": ["Add", "Hinzufügen"]};
+const tr = s => WORDS[s]?.[lang === 'en' ? 0 : lang === 'de' ? 1 : 9] || s;
+function langSelect() { const e = document.createElement('select'); for (const [v, t] of [['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch']]) e.add(new Option(t, v, false, v === lang)); e.onchange = () => { localStorage.setItem('krug-lang', e.value); location.reload(); }; return e; }
+document.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.target.closest('input,textarea,select') && !document.querySelector('.modal-backdrop')) document.querySelector('footer input')?.focus(); });
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY), app = document.getElementById('app');
 let me, priv, open = null, seq = 0; const media = {};
 let selected = null, actionBar = null;
@@ -9,7 +14,11 @@ function h(tag, props = {}, ...kids) { const e = Object.assign(document.createEl
 const btn = (t, onclick, className = '') => h('button', { onclick, className, type: 'button' }, t);
 const av = p => p?.avatar ? h('img', { className: 'av', src: p.avatar, alt: '' }) : h('div', { className: 'av' }, (p?.name || p?.username || '#')[0].toUpperCase());
 const ok = r => { if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-const screen = (head, body, foot) => { unselect(); app.replaceChildren(h('header', {}, head), h('main', {}, body), foot || ''); };
+const screen = (head, body, foot, isList) => {
+  unselect(); const side = document.getElementById('side'), parts = [h('header', {}, head), h('main', {}, body), foot || ''];
+  app.dataset.s = isList ? 'list' : 'other';
+  if (isList && wide.matches) { side.replaceChildren(...parts); if (!open) app.replaceChildren(); } else app.replaceChildren(...parts);
+};
 function enterSubView() {
   if (!history.state?.krugHome && !history.state?.krugSub) history.pushState({ krugHome: true }, '', location.href);
   history.pushState({ krugSub: true }, '', location.href);
@@ -22,10 +31,10 @@ window.addEventListener('popstate', e => {
 // --- окна внутри сайта ---
 function toast(t) { const e = h('div', { className: 'toast', role: 'status' }, t); document.body.append(e); setTimeout(() => e.remove(), 3500); }
 function sheet(...kids) { const back = h('div', { className: 'modal-backdrop' }), close = () => back.remove(); back.onclick = e => e.target === back && close(); back.append(h('div', { className: 'sheet' }, ...kids)); document.body.append(back); return close; }
-function ask(title, { text, input, yes = 'Готово', danger } = {}) {
+function ask(title, { text, input, yes = tr('Готово'), danger } = {}) {
   return new Promise(res => {
     const field = input && h('input', { placeholder: input }), done = v => { close(); res(v); };
-    const close = sheet(h('h2', {}, title), text && h('p', {}, text), field, btn(yes, () => done(field ? field.value.trim() : true), danger ? 'danger' : 'primary'), btn('Отмена', () => done(null)));
+    const close = sheet(h('h2', {}, title), text && h('p', {}, text), field, btn(yes, () => done(field ? field.value.trim() : true), danger ? 'danger' : 'primary'), btn(tr('Отмена'), () => done(null)));
     field?.focus();
   });
 }
@@ -49,7 +58,7 @@ function player(kind, src, mime, id) {
 async function removeFiles(paths) { if (paths.length) ok(await db.storage.from('media').remove(paths)); }
 async function removeChat(c) {
   const whole = c.type === 'direct' || c.owner === me.id;
-  if (!await ask(whole ? 'Удалить чат?' : 'Покинуть чат?', { text: whole ? 'Он исчезнет у всех участников вместе с сообщениями.' : '', yes: whole ? 'Удалить' : 'Покинуть', danger: true })) return;
+  if (!await ask(whole ? tr('Удалить чат?') : tr('Покинуть чат?'), { text: whole ? 'Он исчезнет у всех участников вместе с сообщениями.' : '', yes: whole ? tr('Удалить') : tr('Покинуть'), danger: true })) return;
   if (whole) { const m = ok(await db.from('messages').select('body').eq('chat_id', c.id).neq('kind', 'text')); await removeFiles(m.map(x => x.body)); ok(await db.from('chats').delete().eq('id', c.id).select().single()); }
   else ok(await db.from('members').delete().match({ chat_id: c.id, user_id: me.id }));
   backToList();
@@ -62,9 +71,9 @@ function select(node, m, text, canDelete) {
   const react = e => act(e, async () => { const mine = m.reactions.find(r => r.user_id === me.id);
     ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); });
   actionBar = h('div', { className: 'actions' },
-    h('div', {}, btn('✕', unselect), text != null && act('📋 Копировать', async () => { await navigator.clipboard.writeText(text); toast('Скопировано'); }),
-      act('↪ Переслать', () => forward(m)),
-      canDelete && act('🗑 Удалить', async () => { if (!await ask('Удалить сообщение?', { text: 'Оно исчезнет у всех.', yes: 'Удалить', danger: true })) return;
+    h('div', {}, btn('✕', unselect), text != null && act(tr('📋 Копировать'), async () => { await navigator.clipboard.writeText(text); toast(tr('Скопировано')); }),
+      act(tr('↪ Переслать'), () => forward(m)),
+      canDelete && act(tr('🗑 Удалить'), async () => { if (!await ask(tr('Удалить сообщение?'), { text: tr('Оно исчезнет у всех.'), yes: tr('Удалить'), danger: true })) return;
         if (m.kind !== 'text') await removeFiles([m.body]); ok(await db.from('messages').delete().eq('id', m.id).select().single()); draw(); }, 'danger')),
     h('div', {}, ['❤️', '👍', '😂', '🔥', '😢'].map(react)));
   document.body.append(actionBar);
@@ -80,7 +89,7 @@ function selectable(node, run) {
 async function forward(m) {
   const from = await chatKey(open.members.find(x => x.user_id === me.id));
   const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles!members_user_id_fkey(*))')).filter(c => c.type !== 'channel' || c.owner === me.id);
-  const close = sheet(h('h2', {}, 'Переслать в…'), chats.map(c => {
+  const close = sheet(h('h2', {}, tr('Переслать в…')), chats.map(c => {
     const other = c.type === 'direct' && c.members.find(x => x.user_id !== me.id)?.profiles;
     const title = other ? other.name || other.username : c.title;
     return btn(title, async () => {
@@ -94,7 +103,7 @@ async function forward(m) {
       ok(await db.from('messages').insert({ chat_id: c.id, kind: m.kind, mime: m.mime, iv: b64(iv), body }));
       toast('Переслано: ' + title); if (open?.id === c.id) draw();
     });
-  }), btn('Отмена', () => close()));
+  }), btn(tr('Отмена'), () => close()));
 }
 
 // --- шифрование ---
@@ -110,11 +119,11 @@ async function addMember(chat, key, p) { const iv = rnd(); const w = await crypt
 
 // --- вход по коду ---
 function login() {
-  const mail = h('input', { type: 'email', placeholder: 'Почта' }), code = h('input', { placeholder: 'Код из письма', inputMode: 'numeric', maxLength: 6 });
+  const mail = h('input', { type: 'email', placeholder: tr('Почта') }), code = h('input', { placeholder: tr('Код из письма'), inputMode: 'numeric', maxLength: 6 });
   let captchaToken; const cap = h('div');
   if (TURNSTILE_KEY) document.head.append(h('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: () => turnstile.render(cap, { sitekey: TURNSTILE_KEY, callback: t => captchaToken = t }) }));
-  screen(h('b', {}, 'Круг'), [mail, cap, btn('Получить код', async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); toast('Код отправлен'); }),
-    code, btn('Войти', async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); })]);
+  screen(h('b', {}, 'Круг'), [langSelect(), mail, cap, btn(tr('Получить код'), async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); toast(tr('Код отправлен')); }),
+    code, btn(tr('Войти'), async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); })]);
 }
 async function start() {
   const { data } = await db.auth.getSession(); if (!data.session) return login();
@@ -127,13 +136,13 @@ async function start() {
   priv = pair.priv;
   if (!me) { me = { id, pub: pair.pub }; return editProfile(); }
   me.pub = pair.pub; list();
-  db.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, () => open ? draw() : null).subscribe();
+  db.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, () => { if (open) draw(); if (wide.matches || (app.dataset.s === 'list' && !app.querySelector('input').value)) list(true); }).subscribe();
 }
 
 // --- профиль ---
 function editProfile() {
-  const u = h('input', { placeholder: 'Юзернейм (a-z, 0-9, _)', value: me.username || '' }), n = h('input', { placeholder: 'Имя', value: me.name || '', maxLength: 40 }),
-    bio = h('textarea', { placeholder: 'О себе', value: me.bio || '', maxLength: 200 }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png' });
+  const u = h('input', { placeholder: tr('Юзернейм (a-z, 0-9, _)'), value: me.username || '' }), n = h('input', { placeholder: tr('Имя'), value: me.name || '', maxLength: 40 }),
+    bio = h('textarea', { placeholder: tr('О себе'), value: me.bio || '', maxLength: 200 }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png' });
   let avatar = me.avatar || null;
   const preview = h('div', { className: 'profile-avatar' }, av(me)), theme = h('select', { className: 'theme-select', 'aria-label': 'Цвет оформления' },
     ...Object.entries(themes).map(([value, title]) => h('option', { value, selected: (document.body.dataset.theme || 'light') === value }, title)));
@@ -142,52 +151,54 @@ function editProfile() {
   preview.onclick = () => file.click(); preview.title = 'Сменить фото';
   const field = (label, input) => h('label', { className: 'profile-field' }, h('span', {}, label), input);
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
-  screen(h('div', { className: 'profile-top' }, back, h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, 'Профиль'))),
+  screen(h('div', { className: 'profile-top' }, back, h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, tr('Профиль')))),
     h('section', { className: 'profile-card' }, h('div', { className: 'profile-card-head' }, preview, h('div', {}, h('h2', {}, me.name || me.username || 'Твой профиль'), h('p', {}, me.username ? '@' + me.username : 'Добавь имя и юзернейм'))),
-      h('div', { className: 'profile-fields' }, field('Юзернейм', u), field('Имя', n), field('О себе', bio)),
+      h('div', { className: 'profile-fields' }, field(tr('Юзернейм'), u), field(tr('Имя'), n), field(tr('О себе'), bio)),
       field('Фотография · JPG или PNG, до 5 МБ', file),
       h('div', { className: 'theme-row' }, h('div', {}, h('b', {}, 'Оформление'), h('span', {}, 'Выбери цвет и настроение приложения')), theme),
-      h('div', { className: 'profile-actions' }, btn('Сохранить изменения', async () => {
+      h('div', { className: 'profile-actions' }, btn(tr('Сохранить изменения'), async () => {
     const row = { id: me.id, username: u.value.trim().toLowerCase(), name: n.value.trim(), bio: bio.value.trim(), avatar, pub: me.pub };
     ok(await db.from('profiles').upsert(row)); me = row; start();
-  }), me.username && btn('Выйти', async () => { await db.auth.signOut(); location.reload(); }, 'q'))));
+  }), me.username && btn(tr('Выйти'), async () => { await db.auth.signOut(); location.reload(); }, 'q'))));
 }
 function viewProfile(p) {
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
   screen([back, h('b', {}, p.name || p.username)], h('div', { className: 'hero' }, av(p), h('h2', {}, p.name || p.username), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
-    p.id !== me.id && btn('Написать', () => direct(p), 'primary')));
+    p.id !== me.id && btn(tr('Написать'), () => direct(p), 'primary')));
 }
 
 // --- список, поиск, создание ---
-async function list() {
-  open = null; seq++;
-  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles!members_user_id_fkey(*))'));
-  const q = h('input', { placeholder: 'Найти по юзернейму' }), found = h('div');
-  found.className = 'search-results';
-  q.autocomplete = 'off';
-  const row = (p, title, sub, go) => h('div', { className: 'row chat-row', role: 'button', tabIndex: 0,
-      onclick: go, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } } },
-    av(p), h('div', { className: 'chat-copy' }, h('b', {}, title), h('span', {}, sub)), h('span', { className: 'row-arrow', 'aria-hidden': true }, '›'));
-  q.onchange = async () => { const s = q.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (!s) return found.replaceChildren();
+const wide = matchMedia('(min-width: 900px)'); let tab = 'all';
+wide.onchange = () => { if (me?.username && !open) list(); };
+const hm = d => new Date(d).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+async function preview(c) {
+  const m = c.messages[0]; if (!m) return '';
+  if (m.kind !== 'text') return m.kind === 'voice' ? '🎤 ' + tr('Голосовое') : '⭕ ' + tr('Кружок');
+  try { const key = await chatKey(c.members.find(x => x.user_id === me.id)); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(m.iv) }, key, un(m.body))); } catch { return '🔒'; }
+}
+async function list(keep) {
+  if (!keep) { open = null; seq++; }
+  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles!members_user_id_fkey(*)), messages(kind,iv,body,created_at)').order('created_at', { referencedTable: 'messages', ascending: false }).limit(1, { referencedTable: 'messages' }));
+  chats.sort((x, y) => (y.messages[0]?.created_at || '').localeCompare(x.messages[0]?.created_at || ''));
+  const row = (p, title, sub, go, time) => h('div', { className: 'row', role: 'button', tabIndex: 0, onclick: go, onkeydown: e => e.key === 'Enter' && go() },
+    av(p), h('div', { className: 'chat-copy' }, h('b', {}, title, time && h('time', {}, hm(time))), h('span', {}, sub)));
+  const items = await Promise.all(chats.map(async c => {
+    const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null, title = other ? other.name || other.username : c.title;
+    return { type: c.type, node: row(other || { name: title }, title, await preview(c), () => { rec?.cancel(); enterSubView(); open = { ...c, title, other }; draw(true); }, c.messages[0]?.created_at) };
+  }));
+  const chatList = h('div', { className: 'chat-list' }), tabs = h('div', { className: 'tabs' });
+  const show = () => {
+    chatList.replaceChildren(...items.filter(i => tab === 'all' || i.type === tab).map(i => i.node));
+    tabs.replaceChildren(...[['all', tr('Все')], ['direct', tr('Личные')], ['group', tr('Группы')], ['channel', tr('Каналы')]].map(([k, title]) => btn([title, h('em', {}, String(items.filter(i => k === 'all' || i.type === k).length))], () => { tab = k; show(); }, k === tab ? 'act' : '')));
+  };
+  show();
+  const q = h('input', { placeholder: tr('Поиск'), type: 'search' }), found = h('div', { className: 'chat-list' });
+  q.oninput = async () => { const s = q.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); if (!s) return found.replaceChildren();
     const r = ok(await db.from('profiles').select().ilike('username', s + '%').limit(10));
-    found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => { enterSubView(); viewProfile(p); })));
-    if (!r.length) found.append(h('p', { className: 'search-empty' }, 'Никого не нашли')); };
-  const listHeader = h('div', { className: 'list-heading' },
-    h('div', {}, h('span', { className: 'eyebrow' }, 'ЛИЧНОЕ ОБЩЕНИЕ'), h('h1', {}, 'Чаты')));
-  const search = h('label', { className: 'search-box' }, h('span', { className: 'search-icon', 'aria-hidden': true }, '⌕'), q);
-  const chatRows = chats.map(c => { const other = c.type === 'direct' ? c.members.find(m => m.user_id !== me.id)?.profiles : null;
-      const title = other ? other.name || other.username : c.title;
-      return row(other || { name: title }, title, { direct: 'Личный чат', group: 'Группа', channel: 'Канал' }[c.type], () => { enterSubView(); open = { ...c, title, other }; draw(true); }); });
-  const chatList = h('div', { className: 'chat-list' }, chatRows);
-  const empty = !chats.length && h('div', { className: 'empty-chats' }, h('span', { className: 'empty-mark', 'aria-hidden': true }, '✦'),
-    h('b', {}, 'Пока тихо'), h('p', {}, 'Найди человека по юзернейму, чтобы начать разговор.'));
-  const action = (symbol, label, run) => { const b = btn(symbol, run, 'rail-action'); b.title = label; b.setAttribute('aria-label', label); return b; };
-  const profileButton = btn(av(me), () => { enterSubView(); editProfile(); }, 'rail-profile'); profileButton.title = 'Мой профиль'; profileButton.setAttribute('aria-label', 'Мой профиль');
-  screen(h('div', { className: 'brand' }, h('span', { className: 'brand-mark', 'aria-hidden': true }, '◌'), h('b', {}, 'Круг')),
-    [listHeader, search, found, h('div', { className: 'list-subhead' }, h('span', {}, 'Все диалоги'), h('span', { className: 'chat-count' }, String(chats.length))), chatList, empty],
-    h('nav', { className: 'app-rail', 'aria-label': 'Действия' }, action('⌕', 'Найти людей', () => q.focus()),
-      action('+', 'Новая группа', () => create('group')), action('▤', 'Новый канал', () => create('channel')),
-      h('div', { className: 'rail-spacer' }), profileButton));
+    if (s !== q.value.toLowerCase().replace(/[^a-z0-9_]/g, '')) return;
+    found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => { enterSubView(); viewProfile(p); }))); };
+  const menu = btn('☰', () => { const close = sheet(...[['👤 ', tr('Профиль'), () => { enterSubView(); editProfile(); }], ['👥 ', tr('Новая группа'), () => create('group')], ['📢 ', tr('Новый канал'), () => create('channel')]].map(([i, title, run]) => btn(i + title, () => { close(); run(); })), langSelect()); }, 'back-button');
+  screen([menu, h('b', {}, 'Круг')], [q, tabs, found, chatList, !chats.length && h('p', { className: 'empty-chats' }, tr('Найди человека по юзернейму, чтобы начать разговор.'))], null, true);
 }
 async function makeChat(type, title, others) {
   const chat = ok(await db.from('chats').insert({ type, title }).select().single());
@@ -203,14 +214,14 @@ async function create(type) {
   const title = h('input', { className: 'modal-input', placeholder: type === 'channel' ? 'Например, Новости' : 'Например, Друзья', maxLength: 40, required: true });
   const backdrop = h('div', { className: 'modal-backdrop', onclick: e => { if (e.target === backdrop) backdrop.remove(); } });
   const form = h('form', { className: 'create-dialog', onsubmit: async e => { e.preventDefault(); const value = title.value.trim(); if (!value) return; form.querySelector('button[type=submit]').disabled = true; await makeChat(type, value, []); list(); } },
-    h('span', { className: 'dialog-icon' }, type === 'channel' ? '▤' : '✦'), h('h2', {}, type === 'channel' ? 'Новый канал' : 'Новая группа'),
+    h('span', { className: 'dialog-icon' }, type === 'channel' ? '▤' : '✦'), h('h2', {}, type === 'channel' ? tr('Новый канал') : tr('Новая группа')),
     h('p', {}, type === 'channel' ? 'Делись новостями и важными сообщениями.' : 'Создай пространство для общего разговора.'),
     h('label', { className: 'profile-field' }, h('span', {}, 'Название'), title),
-    h('div', { className: 'dialog-actions' }, btn('Отмена', () => backdrop.remove(), 'q'), h('button', { type: 'submit' }, type === 'channel' ? 'Создать канал' : 'Создать группу')));
+    h('div', { className: 'dialog-actions' }, btn(tr('Отмена'), () => backdrop.remove(), 'q'), h('button', { type: 'submit' }, type === 'channel' ? 'Создать канал' : 'Создать группу')));
   backdrop.append(form); app.append(backdrop); title.focus();
 }
 async function invite() {
-  const u = await ask('Добавить участника', { input: 'Юзернейм', yes: 'Добавить' }); if (!u) return;
+  const u = await ask(tr('Добавить участника'), { input: tr('Юзернейм'), yes: tr('Добавить') }); if (!u) return;
   const p = ok(await db.from('profiles').select().eq('username', u.replace('@', '').toLowerCase()).maybeSingle()); if (!p) return toast('Не найден');
   await addMember(open.id, await chatKey(open.members.find(m => m.user_id === me.id)), p); toast('Добавлен');
 }
@@ -232,22 +243,23 @@ async function draw(fresh) {
     const node = h('div', { className: 'msg' + (m.sender === me.id ? ' me' : '') + (m.kind === 'circle' ? ' round' : '') + (selected === m.id ? ' sel' : '') },
       c.type === 'group' && m.sender !== me.id && h('b', {}, m.profiles.name || m.profiles.username), content,
       h('small', {}, Object.entries(counts).map(([e, k]) => e + (k > 1 ? k : '')).join(' ') + ' ' + new Date(m.created_at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })));
+    node.onclick = () => wide.matches && document.querySelector('footer input')?.focus();
     return selectable(node, () => select(node, m, m.kind === 'text' && content !== 'Не удалось расшифровать' ? content : null, m.sender === me.id || c.owner === me.id));
   }));
   if (n !== seq) return;
   if (!fresh) return box.replaceChildren(...items);
-  const text = h('input', { placeholder: 'Сообщение' });
+  const text = h('input', { placeholder: tr('Сообщение') });
   const send = async () => { const t = text.value.trim(); if (!t) return; const iv = rnd();
     ok(await db.from('messages').insert({ chat_id: c.id, kind: 'text', iv: b64(iv), body: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(t.slice(0, 4000)))) })); text.value = ''; draw(); };
   text.onkeydown = e => e.key === 'Enter' && send();
   const canPost = c.type !== 'channel' || c.owner === me.id;
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
-  const more = btn('⋮', () => { const close = sheet(c.type !== 'direct' && c.owner === me.id && btn('Добавить участника', () => { close(); invite(); }), btn(c.type === 'direct' || c.owner === me.id ? 'Удалить чат' : 'Покинуть чат', () => { close(); removeChat(c); }, 'danger')); }, 'back-button');
+  const more = btn('⋮', () => { const close = sheet(c.type !== 'direct' && c.owner === me.id && btn(tr('Добавить участника'), () => { close(); invite(); }), btn(c.type === 'direct' || c.owner === me.id ? tr('Удалить чат') : tr('Покинуть чат'), () => { close(); removeChat(c); }, 'danger')); }, 'back-button');
   screen([back, av(c.other || { name: c.title }), h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), more],
-    items, canPost ? h('footer', {}, icon('<path d="M6 6l12 12M18 6L6 18"/>', 'Отменить запись', () => rec?.cancel(), 'cancel'), text,
-      icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 'Голосовое', e => record('voice', key, e.currentTarget), 'rec'),
-      icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>', 'Кружок', e => record('circle', key, e.currentTarget), 'rec'),
-      icon('<path d="M12 19V5M6 11l6-6 6 6"/>', 'Отправить', send, 'send')) : null);
+    items, canPost ? h('footer', {}, icon('<path d="M6 6l12 12M18 6L6 18"/>', tr('Отменить запись'), () => rec?.cancel(), 'cancel'), text,
+      icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', tr('Голосовое'), e => record('voice', key, e.currentTarget), 'rec'),
+      icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>', tr('Кружок'), e => record('circle', key, e.currentTarget), 'rec'),
+      icon('<path d="M12 19V5M6 11l6-6 6 6"/>', tr('Отправить'), send, 'send')) : null);
   box = app.querySelector('main'); box.scrollTop = box.scrollHeight;
 }
 // первое нажатие начинает запись, второе отправляет
