@@ -1,7 +1,7 @@
 const lang = localStorage.getItem('krug-lang') || 'ru';
-const WORDS = {"Почта": ["Email", "E-Mail"], "Код из письма": ["Code from email", "Code aus der E-Mail"], "Получить код": ["Get code", "Code anfordern"], "Войти": ["Sign in", "Anmelden"], "Код отправлен": ["Code sent", "Code gesendet"], "Юзернейм (a-z, 0-9, _)": ["Username (a-z, 0-9, _)", "Benutzername (a-z, 0-9, _)"], "Юзернейм": ["Username", "Benutzername"], "Имя": ["Name", "Name"], "О себе": ["Bio", "Über mich"], "Профиль": ["Profile", "Profil"], "Сохранить изменения": ["Save changes", "Speichern"], "Выйти": ["Log out", "Abmelden"], "Написать": ["Message", "Schreiben"], "Поиск": ["Search", "Suchen"], "Все": ["All", "Alle"], "Личные": ["Personal", "Privat"], "Группы": ["Groups", "Gruppen"], "Каналы": ["Channels", "Kanäle"], "Новая группа": ["New group", "Neue Gruppe"], "Новый канал": ["New channel", "Neuer Kanal"], "Найди человека по юзернейму, чтобы начать разговор.": ["Find someone by username to start chatting.", "Suche einen Benutzernamen, um zu chatten."], "Сообщение": ["Message", "Nachricht"], "Голосовое": ["Voice message", "Sprachnachricht"], "Кружок": ["Video message", "Videonachricht"], "Отправить": ["Send", "Senden"], "Отменить запись": ["Cancel recording", "Aufnahme abbrechen"], "Отмена": ["Cancel", "Abbrechen"], "Готово": ["Done", "Fertig"], "📋 Копировать": ["📋 Copy", "📋 Kopieren"], "Скопировано": ["Copied", "Kopiert"], "↪ Переслать": ["↪ Forward", "↪ Weiterleiten"], "Переслать в…": ["Forward to…", "Weiterleiten an…"], "🗑 Удалить": ["🗑 Delete", "🗑 Löschen"], "Удалить сообщение?": ["Delete message?", "Nachricht löschen?"], "Оно исчезнет у всех.": ["It will disappear for everyone.", "Sie verschwindet für alle."], "Удалить": ["Delete", "Löschen"], "Удалить чат": ["Delete chat", "Chat löschen"], "Удалить чат?": ["Delete chat?", "Chat löschen?"], "Покинуть чат": ["Leave chat", "Chat verlassen"], "Покинуть чат?": ["Leave chat?", "Chat verlassen?"], "Покинуть": ["Leave", "Verlassen"], "Добавить участника": ["Add member", "Mitglied hinzufügen"], "Добавить": ["Add", "Hinzufügen"]};
-const tr = s => WORDS[s]?.[lang === 'en' ? 0 : lang === 'de' ? 1 : 9] || s;
-function langSelect() { const e = document.createElement('select'); for (const [v, t] of [['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch']]) e.add(new Option(t, v, false, v === lang)); e.onchange = () => { localStorage.setItem('krug-lang', e.value); location.reload(); }; return e; }
+const WORDS = {"Почта": ["Email", "E-Mail", "Correo", "E-mail", "Пошта", "E-posta"], "Код из письма": ["Code from email", "Code aus der E-Mail", "Código del correo", "Code reçu par e-mail", "Код із листа", "E-postadaki kod"], "Получить код": ["Get code", "Code anfordern", "Obtener código", "Recevoir le code", "Отримати код", "Kod al"], "Войти": ["Sign in", "Anmelden", "Entrar", "Se connecter", "Увійти", "Giriş yap"], "Код отправлен": ["Code sent", "Code gesendet", "Código enviado", "Code envoyé", "Код надіслано", "Kod gönderildi"], "Юзернейм (a-z, 0-9, _)": ["Username (a-z, 0-9, _)", "Benutzername (a-z, 0-9, _)", "Usuario (a-z, 0-9, _)", "Pseudo (a-z, 0-9, _)", "Юзернейм (a-z, 0-9, _)", "Kullanıcı adı (a-z, 0-9, _)"], "Юзернейм": ["Username", "Benutzername", "Usuario", "Pseudo", "Юзернейм", "Kullanıcı adı"], "Имя": ["Name", "Name", "Nombre", "Nom", "Ім’я", "Ad"], "О себе": ["Bio", "Über mich", "Sobre mí", "Bio", "Про себе", "Hakkımda"], "Профиль": ["Profile", "Profil", "Perfil", "Profil", "Профіль", "Profil"], "Сохранить изменения": ["Save changes", "Speichern", "Guardar", "Enregistrer", "Зберегти", "Kaydet"], "Выйти": ["Log out", "Abmelden", "Cerrar sesión", "Se déconnecter", "Вийти", "Çıkış yap"], "Написать": ["Message", "Schreiben", "Escribir", "Écrire", "Написати", "Mesaj yaz"], "Поиск": ["Search", "Suchen", "Buscar", "Rechercher", "Пошук", "Ara"], "Все": ["All", "Alle", "Todos", "Tous", "Усі", "Tümü"], "Личные": ["Personal", "Privat", "Privados", "Privés", "Особисті", "Kişisel"], "Группы": ["Groups", "Gruppen", "Grupos", "Groupes", "Групи", "Gruplar"], "Каналы": ["Channels", "Kanäle", "Canales", "Canaux", "Канали", "Kanallar"], "Новая группа": ["New group", "Neue Gruppe", "Nuevo grupo", "Nouveau groupe", "Нова група", "Yeni grup"], "Новый канал": ["New channel", "Neuer Kanal", "Nuevo canal", "Nouveau canal", "Новий канал", "Yeni kanal"], "Найди человека по юзернейму, чтобы начать разговор.": ["Find someone by username to start chatting.", "Suche einen Benutzernamen, um zu chatten.", "Busca por usuario para chatear.", "Cherchez un pseudo pour discuter.", "Знайди людину за юзернеймом.", "Sohbet için kullanıcı adı ara."], "Сообщение": ["Message", "Nachricht", "Mensaje", "Message", "Повідомлення", "Mesaj"], "Голосовое": ["Voice message", "Sprachnachricht", "Mensaje de voz", "Message vocal", "Голосове", "Sesli mesaj"], "Кружок": ["Video message", "Videonachricht", "Videomensaje", "Message vidéo", "Відеокружок", "Video mesaj"], "Отправить": ["Send", "Senden", "Enviar", "Envoyer", "Надіслати", "Gönder"], "Отменить запись": ["Cancel recording", "Aufnahme abbrechen", "Cancelar grabación", "Annuler l’enregistrement", "Скасувати запис", "Kaydı iptal et"], "Отмена": ["Cancel", "Abbrechen", "Cancelar", "Annuler", "Скасувати", "İptal"], "Готово": ["Done", "Fertig", "Listo", "OK", "Готово", "Tamam"], "📋 Копировать": ["📋 Copy", "📋 Kopieren", "📋 Copiar", "📋 Copier", "📋 Копіювати", "📋 Kopyala"], "Скопировано": ["Copied", "Kopiert", "Copiado", "Copié", "Скопійовано", "Kopyalandı"], "↪ Переслать": ["↪ Forward", "↪ Weiterleiten", "↪ Reenviar", "↪ Transférer", "↪ Переслати", "↪ İlet"], "Переслать в…": ["Forward to…", "Weiterleiten an…", "Reenviar a…", "Transférer à…", "Переслати в…", "Şuraya ilet…"], "🗑 Удалить": ["🗑 Delete", "🗑 Löschen", "🗑 Eliminar", "🗑 Supprimer", "🗑 Видалити", "🗑 Sil"], "Удалить сообщение?": ["Delete message?", "Nachricht löschen?", "¿Eliminar mensaje?", "Supprimer le message ?", "Видалити повідомлення?", "Mesaj silinsin mi?"], "Оно исчезнет у всех.": ["It will disappear for everyone.", "Sie verschwindet für alle.", "Desaparecerá para todos.", "Il disparaîtra pour tous.", "Воно зникне у всіх.", "Herkesten silinecek."], "Удалить": ["Delete", "Löschen", "Eliminar", "Supprimer", "Видалити", "Sil"], "Удалить чат": ["Delete chat", "Chat löschen", "Eliminar chat", "Supprimer le chat", "Видалити чат", "Sohbeti sil"], "Удалить чат?": ["Delete chat?", "Chat löschen?", "¿Eliminar chat?", "Supprimer le chat ?", "Видалити чат?", "Sohbet silinsin mi?"], "Покинуть чат": ["Leave chat", "Chat verlassen", "Salir del chat", "Quitter le chat", "Покинути чат", "Sohbetten ayrıl"], "Покинуть чат?": ["Leave chat?", "Chat verlassen?", "¿Salir del chat?", "Quitter le chat ?", "Покинути чат?", "Sohbetten ayrılınsın mı?"], "Покинуть": ["Leave", "Verlassen", "Salir", "Quitter", "Покинути", "Ayrıl"], "Добавить участника": ["Add member", "Mitglied hinzufügen", "Añadir miembro", "Ajouter un membre", "Додати учасника", "Üye ekle"], "Добавить": ["Add", "Hinzufügen", "Añadir", "Ajouter", "Додати", "Ekle"], "Пароль": ["Password", "Passwort", "Contraseña", "Mot de passe", "Пароль", "Şifre"], "Регистрация или вход по коду": ["Sign up or use a code", "Registrieren oder per Code", "Registro o acceso con código", "Inscription ou connexion par code", "Реєстрація або вхід за кодом", "Kayıt veya kodla giriş"], "Настройки": ["Settings", "Einstellungen", "Ajustes", "Réglages", "Налаштування", "Ayarlar"], "Чаты": ["Chats", "Chats", "Chats", "Discussions", "Чати", "Sohbetler"], "Сменить пароль": ["Change password", "Passwort ändern", "Cambiar contraseña", "Changer le mot de passe", "Змінити пароль", "Şifreyi değiştir"], "Пароль (от 8 символов)": ["Password (8+ characters)", "Passwort (ab 8 Zeichen)", "Contraseña (mín. 8)", "Mot de passe (8 min.)", "Пароль (від 8 символів)", "Şifre (en az 8)"], "Пароль сохранён": ["Password saved", "Passwort gespeichert", "Contraseña guardada", "Mot de passe enregistré", "Пароль збережено", "Şifre kaydedildi"]};
+const tr = s => WORDS[s]?.[['en', 'de', 'es', 'fr', 'uk', 'tr'].indexOf(lang)] || s;
+function langSelect() { const e = document.createElement('select'); for (const [v, t] of [['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['uk', 'Українська'], ['tr', 'Türkçe']]) e.add(new Option(t, v, false, v === lang)); e.onchange = () => { localStorage.setItem('krug-lang', e.value); location.reload(); }; return e; }
 document.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.target.closest('input,textarea,select') && !document.querySelector('.modal-backdrop')) document.querySelector('footer input')?.focus(); });
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY), app = document.getElementById('app');
 let me, priv, open = null, seq = 0; const media = {};
@@ -31,9 +31,9 @@ window.addEventListener('popstate', e => {
 // --- окна внутри сайта ---
 function toast(t) { const e = h('div', { className: 'toast', role: 'status' }, t); document.body.append(e); setTimeout(() => e.remove(), 3500); }
 function sheet(...kids) { const back = h('div', { className: 'modal-backdrop' }), close = () => back.remove(); back.onclick = e => e.target === back && close(); back.append(h('div', { className: 'sheet' }, ...kids)); document.body.append(back); return close; }
-function ask(title, { text, input, yes = tr('Готово'), danger } = {}) {
+function ask(title, { text, input, type = 'text', yes = tr('Готово'), danger } = {}) {
   return new Promise(res => {
-    const field = input && h('input', { placeholder: input }), done = v => { close(); res(v); };
+    const field = input && h('input', { placeholder: input, type }), done = v => { close(); res(v); };
     const close = sheet(h('h2', {}, title), text && h('p', {}, text), field, btn(yes, () => done(field ? field.value.trim() : true), danger ? 'danger' : 'primary'), btn(tr('Отмена'), () => done(null)));
     field?.focus();
   });
@@ -118,12 +118,30 @@ async function chatKey(m) { return crypto.subtle.unwrapKey('raw', un(m.key), awa
 async function addMember(chat, key, p) { const iv = rnd(); const w = await crypto.subtle.wrapKey('raw', key, await shared(p.pub), { name: 'AES-GCM', iv }); ok(await db.from('members').insert({ chat_id: chat, user_id: p.id, key: b64(w), iv: b64(iv), wpub: me.pub })); }
 
 // --- вход по коду ---
-function login() {
-  const mail = h('input', { type: 'email', placeholder: tr('Почта') }), code = h('input', { placeholder: tr('Код из письма'), inputMode: 'numeric', maxLength: 6 });
+function login(byCode) {
+  const mail = h('input', { type: 'email', placeholder: tr('Почта'), autocomplete: 'username' }), pass = h('input', { type: 'password', placeholder: tr('Пароль'), autocomplete: 'current-password' }), code = h('input', { placeholder: tr('Код из письма'), inputMode: 'numeric', maxLength: 6 });
   let captchaToken; const cap = h('div');
-  if (TURNSTILE_KEY) document.head.append(h('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: () => turnstile.render(cap, { sitekey: TURNSTILE_KEY, callback: t => captchaToken = t }) }));
-  screen(h('b', {}, 'Круг'), [langSelect(), mail, cap, btn(tr('Получить код'), async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); toast(tr('Код отправлен')); }),
-    code, btn(tr('Войти'), async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); })]);
+  const captcha = () => turnstile.render(cap, { sitekey: TURNSTILE_KEY, callback: t => captchaToken = t });
+  if (TURNSTILE_KEY) window.turnstile ? setTimeout(captcha) : document.head.append(h('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: captcha }));
+  const call = async p => { const r = await p; if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); };
+  screen(h('b', {}, 'Круг'), [langSelect(), mail, cap, byCode === true ? [
+      btn(tr('Получить код'), async () => { await call(db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } })); toast(tr('Код отправлен')); }),
+      code, btn(tr('Войти'), async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); }),
+      btn(tr('Пароль'), () => login(), 'q')
+    ] : [pass, btn(tr('Войти'), async () => { await call(db.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value, options: { captchaToken } })); start(); }),
+      btn(tr('Регистрация или вход по коду'), () => login(true), 'q')]]);
+}
+async function savePassword(value) {
+  if (value.length < 8) { toast(tr('Пароль (от 8 символов)')); throw new Error('short password'); }
+  ok(await db.auth.updateUser({ password: value })); toast(tr('Пароль сохранён'));
+}
+function settings() {
+  const back = btn('‹', backToList, 'back-button'), item = (t, run, cls) => btn(t, run, cls || 'item');
+  screen([back, h('b', {}, tr('Настройки'))], [h('div', { className: 'hero' }, av(me), h('h2', {}, me.name || me.username), h('p', {}, '@' + me.username)),
+    item('👤 ' + tr('Профиль'), () => { enterSubView(); editProfile(); }),
+    item('🔑 ' + tr('Сменить пароль'), async () => { const v = await ask(tr('Сменить пароль'), { input: tr('Пароль (от 8 символов)'), type: 'password' }); if (v) await savePassword(v); }),
+    h('label', { className: 'item' }, '🌐', langSelect()),
+    item(tr('Выйти'), async () => { await db.auth.signOut(); location.reload(); }, 'item danger')]);
 }
 async function start() {
   const { data } = await db.auth.getSession(); if (!data.session) return login();
@@ -144,6 +162,7 @@ function editProfile() {
   const u = h('input', { placeholder: tr('Юзернейм (a-z, 0-9, _)'), value: me.username || '' }), n = h('input', { placeholder: tr('Имя'), value: me.name || '', maxLength: 40 }),
     bio = h('textarea', { placeholder: tr('О себе'), value: me.bio || '', maxLength: 200 }), file = h('input', { type: 'file', accept: 'image/jpeg,image/png' });
   let avatar = me.avatar || null;
+  const pass = !me.username && h('input', { type: 'password', placeholder: tr('Пароль (от 8 символов)'), autocomplete: 'new-password' });
   const preview = h('div', { className: 'profile-avatar' }, av(me)), theme = h('select', { className: 'theme-select', 'aria-label': 'Цвет оформления' },
     ...Object.entries(themes).map(([value, title]) => h('option', { value, selected: (document.body.dataset.theme || 'light') === value }, title)));
   theme.onchange = () => setTheme(theme.value);
@@ -153,11 +172,12 @@ function editProfile() {
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
   screen(h('div', { className: 'profile-top' }, back, h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, tr('Профиль')))),
     h('section', { className: 'profile-card' }, h('div', { className: 'profile-card-head' }, preview, h('div', {}, h('h2', {}, me.name || me.username || 'Твой профиль'), h('p', {}, me.username ? '@' + me.username : 'Добавь имя и юзернейм'))),
-      h('div', { className: 'profile-fields' }, field(tr('Юзернейм'), u), field(tr('Имя'), n), field(tr('О себе'), bio)),
+      h('div', { className: 'profile-fields' }, field(tr('Юзернейм'), u), field(tr('Имя'), n), field(tr('О себе'), bio), pass && field(tr('Пароль'), pass)),
       field('Фотография · JPG или PNG, до 5 МБ', file),
       h('div', { className: 'theme-row' }, h('div', {}, h('b', {}, 'Оформление'), h('span', {}, 'Выбери цвет и настроение приложения')), theme),
       h('div', { className: 'profile-actions' }, btn(tr('Сохранить изменения'), async () => {
     const row = { id: me.id, username: u.value.trim().toLowerCase(), name: n.value.trim(), bio: bio.value.trim(), avatar, pub: me.pub };
+    if (pass && pass.value) await savePassword(pass.value);
     ok(await db.from('profiles').upsert(row)); me = row; start();
   }), me.username && btn(tr('Выйти'), async () => { await db.auth.signOut(); location.reload(); }, 'q'))));
 }
@@ -197,8 +217,10 @@ async function list(keep) {
     const r = ok(await db.from('profiles').select().ilike('username', s + '%').limit(10));
     if (s !== q.value.toLowerCase().replace(/[^a-z0-9_]/g, '')) return;
     found.replaceChildren(...r.map(p => row(p, p.name || p.username, '@' + p.username, () => { enterSubView(); viewProfile(p); }))); };
-  const menu = btn('☰', () => { const close = sheet(...[['👤 ', tr('Профиль'), () => { enterSubView(); editProfile(); }], ['👥 ', tr('Новая группа'), () => create('group')], ['📢 ', tr('Новый канал'), () => create('channel')]].map(([i, title, run]) => btn(i + title, () => { close(); run(); })), langSelect()); }, 'back-button');
-  screen([menu, h('b', {}, 'Круг')], [q, tabs, found, chatList, !chats.length && h('p', { className: 'empty-chats' }, tr('Найди человека по юзернейму, чтобы начать разговор.'))], null, true);
+  const pencil = btn('✏️', () => { const close = sheet(btn('👥 ' + tr('Новая группа'), () => { close(); create('group'); }), btn('📢 ' + tr('Новый канал'), () => { close(); create('channel'); }), btn(tr('Отмена'), () => close())); }, 'fab');
+  const nav = (icon, title, run) => { const b = btn(icon, run); b.title = title; return b; };
+  screen(h('b', {}, 'Круг'), [q, tabs, found, chatList, !chats.length && h('p', { className: 'empty-chats' }, tr('Найди человека по юзернейму, чтобы начать разговор.'))],
+    h('div', { className: 'bottom' }, pencil, h('nav', { className: 'app-rail' }, nav('💬', tr('Чаты'), () => list()), nav('⚙️', tr('Настройки'), () => { enterSubView(); settings(); }))), true);
 }
 async function makeChat(type, title, others) {
   const chat = ok(await db.from('chats').insert({ type, title }).select().single());
