@@ -7,7 +7,7 @@ setTheme(localStorage.getItem('krug-theme') || 'light');
 function h(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(x => x != null && x !== false)); return e; }
 const btn = (t, onclick, className = '') => h('button', { onclick, className, type: 'button' }, t);
 const av = p => p?.avatar ? h('img', { className: 'av', src: p.avatar, alt: '' }) : h('div', { className: 'av' }, (p?.name || p?.username || '#')[0].toUpperCase());
-const ok = r => { if (r.error) { alert(r.error.message); throw r.error; } return r.data; };
+const ok = r => { if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
 const screen = (head, body, foot) => app.replaceChildren(h('header', {}, head), h('main', {}, body), foot || '');
 function enterSubView() {
   if (!history.state?.krugHome && !history.state?.krugSub) history.pushState({ krugHome: true }, '', location.href);
@@ -17,6 +17,48 @@ function backToList() { if (history.state?.krugSub) history.back(); else list();
 window.addEventListener('popstate', e => {
   if (e.state?.krugHome || e.state?.krugSub) { rec?.cancel(); open = null; list(); }
 });
+
+// --- окна внутри сайта ---
+function toast(t) { const e = h('div', { className: 'toast', role: 'status' }, t); document.body.append(e); setTimeout(() => e.remove(), 3500); }
+function sheet(...kids) { const back = h('div', { className: 'modal-backdrop' }), close = () => back.remove(); back.onclick = e => e.target === back && close(); back.append(h('div', { className: 'sheet' }, ...kids)); document.body.append(back); return close; }
+function ask(title, { text, input, yes = 'Готово', danger } = {}) {
+  return new Promise(res => {
+    const field = input && h('input', { placeholder: input }), done = v => { close(); res(v); };
+    const close = sheet(h('h2', {}, title), text && h('p', {}, text), field, btn(yes, () => done(field ? field.value.trim() : true), danger ? 'danger' : 'primary'), btn('Отмена', () => done(null)));
+    field?.focus();
+  });
+}
+const icon = (svg, label, run, cls) => { const b = btn('', run, cls); b.innerHTML = '<svg viewBox="0 0 24 24">' + svg + '</svg>'; b.title = label; b.setAttribute('aria-label', label); return b; };
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function player(kind, src, mime, id) {
+  const total = Number(/;d=(\d+)/.exec(mime || '')?.[1] || 0);
+  if (kind === 'circle') {
+    const v = h('video', { src, playsInline: true, preload: 'auto' }), box = h('div', { className: 'circle' }, v);
+    v.ontimeupdate = () => box.style.setProperty('--p', Math.min(100, v.currentTime / (total || v.duration || 60) * 100) + '%');
+    box.onclick = e => { e.stopPropagation(); v.paused ? v.play() : v.pause(); };
+    return box;
+  }
+  const a = new Audio(src), time = h('span', {}, total ? clock(total) : '0:00');
+  const bars = Array.from({ length: 28 }, (_, i) => { const x = h('i'); x.style.height = 6 + (id.charCodeAt(i % id.length) * (i + 3)) % 22 + 'px'; return x; });
+  const play = btn('▶', () => a.paused ? a.play() : a.pause());
+  a.onplay = () => play.textContent = '❚❚'; a.onpause = () => play.textContent = '▶';
+  a.ontimeupdate = () => { time.textContent = clock(a.currentTime); bars.forEach((x, i) => x.className = i / 28 < a.currentTime / (total || a.duration || 60) ? 'on' : ''); };
+  return h('div', { className: 'voice', onclick: e => e.stopPropagation() }, play, h('div', {}, h('div', { className: 'wave' }, bars), time));
+}
+async function removeFiles(paths) { if (paths.length) ok(await db.storage.from('media').remove(paths)); }
+async function removeChat(c) {
+  const whole = c.type === 'direct' || c.owner === me.id;
+  if (!await ask(whole ? 'Удалить чат?' : 'Покинуть чат?', { text: whole ? 'Он исчезнет у всех участников вместе с сообщениями.' : '', yes: whole ? 'Удалить' : 'Покинуть', danger: true })) return;
+  if (whole) { const m = ok(await db.from('messages').select('body').eq('chat_id', c.id).neq('kind', 'text')); await removeFiles(m.map(x => x.body)); ok(await db.from('chats').delete().eq('id', c.id).select().single()); }
+  else ok(await db.from('members').delete().match({ chat_id: c.id, user_id: me.id }));
+  backToList();
+}
+function messageMenu(m, canDelete) {
+  const close = sheet(h('div', { className: 'emojis' }, ['❤️', '👍', '😂', '🔥', '😢'].map(e => btn(e, async () => { close();
+      const mine = m.reactions.find(r => r.user_id === me.id);
+      ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); }))),
+    canDelete && btn('🗑 Удалить сообщение', async () => { close(); if (m.kind !== 'text') await removeFiles([m.body]); ok(await db.from('messages').delete().eq('id', m.id).select().single()); draw(); }, 'danger'));
+}
 
 // --- шифрование ---
 const b64 = b => { let s = ''; new Uint8Array(b).forEach(c => s += String.fromCharCode(c)); return btoa(s); };
@@ -34,7 +76,7 @@ function login() {
   const mail = h('input', { type: 'email', placeholder: 'Почта' }), code = h('input', { placeholder: 'Код из письма', inputMode: 'numeric', maxLength: 6 });
   let captchaToken; const cap = h('div');
   if (TURNSTILE_KEY) document.head.append(h('script', { src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', onload: () => turnstile.render(cap, { sitekey: TURNSTILE_KEY, callback: t => captchaToken = t }) }));
-  screen(h('b', {}, 'Круг'), [mail, cap, btn('Получить код', async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); alert('Код отправлен'); }),
+  screen(h('b', {}, 'Круг'), [mail, cap, btn('Получить код', async () => { const r = await db.auth.signInWithOtp({ email: mail.value.trim(), options: { captchaToken } }); if (TURNSTILE_KEY) window.turnstile?.reset(cap); ok(r); toast('Код отправлен'); }),
     code, btn('Войти', async () => { ok(await db.auth.verifyOtp({ email: mail.value.trim(), token: code.value.trim(), type: 'email' })); start(); })]);
 }
 async function start() {
@@ -42,7 +84,7 @@ async function start() {
   const id = data.session.user.id; me = ok(await db.from('profiles').select().eq('id', id).maybeSingle());
   let pair = await idb('readonly', s => s.get(id));
   if (!pair) {
-    if (me && !confirm('На этом устройстве нет твоего ключа. Создать новый? Старые чаты здесь не откроются.')) return db.auth.signOut().then(login);
+    if (me && !await ask('Новое устройство', { text: 'Здесь нет твоего ключа. Создать новый? Старые чаты здесь не откроются.', yes: 'Создать ключ' })) return db.auth.signOut().then(login);
     pair = await newKeys(id); if (me) ok(await db.from('profiles').update({ pub: pair.pub }).eq('id', id));
   }
   priv = pair.priv;
@@ -59,7 +101,8 @@ function editProfile() {
   const preview = h('div', { className: 'profile-avatar' }, av(me)), theme = h('select', { className: 'theme-select', 'aria-label': 'Цвет оформления' },
     ...Object.entries(themes).map(([value, title]) => h('option', { value, selected: (document.body.dataset.theme || 'light') === value }, title)));
   theme.onchange = () => setTheme(theme.value);
-  file.onchange = async () => { const f = file.files[0]; if (!f || !['image/jpeg', 'image/png'].includes(f.type) || f.size > 5 * 1024 * 1024) return alert('Только JPG или PNG до 5 МБ'); const i = await createImageBitmap(f), c = h('canvas', { width: 160, height: 160 }), s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 160, 160); avatar = c.toDataURL('image/jpeg', .8); preview.replaceChildren(av({ ...me, avatar })); };
+  file.onchange = async () => { const f = file.files[0]; if (!f || !['image/jpeg', 'image/png'].includes(f.type) || f.size > 5 * 1024 * 1024) return toast('Только JPG или PNG до 5 МБ'); const i = await createImageBitmap(f), c = h('canvas', { width: 160, height: 160 }), s = Math.min(i.width, i.height); c.getContext('2d').drawImage(i, (i.width - s) / 2, (i.height - s) / 2, s, s, 0, 0, 160, 160); avatar = c.toDataURL('image/jpeg', .8); preview.replaceChildren(av({ ...me, avatar })); };
+  preview.onclick = () => file.click(); preview.title = 'Сменить фото';
   const field = (label, input) => h('label', { className: 'profile-field' }, h('span', {}, label), input);
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
   screen(h('div', { className: 'profile-top' }, back, h('div', {}, h('span', { className: 'eyebrow' }, 'ТВОЙ АККАУНТ'), h('b', {}, 'Профиль'))),
@@ -74,8 +117,8 @@ function editProfile() {
 }
 function viewProfile(p) {
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
-  screen([back, h('b', {}, p.name || p.username)], [av(p), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
-    p.id !== me.id && btn('Написать', () => direct(p))]);
+  screen([back, h('b', {}, p.name || p.username)], h('div', { className: 'hero' }, av(p), h('h2', {}, p.name || p.username), h('p', {}, '@' + p.username), h('p', {}, p.bio || ''),
+    p.id !== me.id && btn('Написать', () => direct(p), 'primary')));
 }
 
 // --- список, поиск, создание ---
@@ -130,9 +173,9 @@ async function create(type) {
   backdrop.append(form); app.append(backdrop); title.focus();
 }
 async function invite() {
-  const u = prompt('Юзернейм участника'); if (!u) return;
-  const p = ok(await db.from('profiles').select().eq('username', u.replace('@', '').toLowerCase()).maybeSingle()); if (!p) return alert('Не найден');
-  await addMember(open.id, await chatKey(open.members.find(m => m.user_id === me.id)), p); alert('Добавлен');
+  const u = await ask('Добавить участника', { input: 'Юзернейм', yes: 'Добавить' }); if (!u) return;
+  const p = ok(await db.from('profiles').select().eq('username', u.replace('@', '').toLowerCase()).maybeSingle()); if (!p) return toast('Не найден');
+  await addMember(open.id, await chatKey(open.members.find(m => m.user_id === me.id)), p); toast('Добавлен');
 }
 
 // --- чат ---
@@ -146,15 +189,12 @@ async function draw(fresh) {
       const dec = data => crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(m.iv) }, key, data);
       if (m.kind === 'text') content = new TextDecoder().decode(await dec(un(m.body)));
       else { media[m.id] ||= URL.createObjectURL(new Blob([await dec(await ok(await db.storage.from('media').download(m.body)).arrayBuffer())], { type: m.mime }));
-        content = h(m.kind === 'voice' ? 'audio' : 'video', { src: media[m.id], controls: true, playsInline: true }); }
+        content = player(m.kind, media[m.id], m.mime, m.id); }
     } catch { content = 'Не удалось расшифровать'; }
     const counts = {}; m.reactions.forEach(r => counts[r.emoji] = (counts[r.emoji] || 0) + 1);
-    const picker = h('div', { hidden: true }, ['❤️', '👍', '😂', '🔥', '😢'].map(e => btn(e, async ev => { ev.stopPropagation();
-      const mine = m.reactions.find(r => r.user_id === me.id);
-      ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); }, 'q')));
-    return h('div', { className: 'msg' + (m.sender === me.id ? ' me' : ''), onclick: () => picker.hidden = !picker.hidden },
-      c.type === 'group' && h('small', { onclick: () => { enterSubView(); viewProfile(m.profiles); } }, m.profiles.name || m.profiles.username), content,
-      h('small', {}, Object.entries(counts).map(([e, k]) => e + ' ' + k).join('  ')), picker);
+    return h('div', { className: 'msg' + (m.sender === me.id ? ' me' : '') + (m.kind === 'circle' ? ' round' : ''), onclick: () => messageMenu(m, m.sender === me.id || c.owner === me.id) },
+      c.type === 'group' && m.sender !== me.id && h('b', {}, m.profiles.name || m.profiles.username), content,
+      h('small', {}, Object.entries(counts).map(([e, k]) => e + (k > 1 ? k : '')).join(' ') + ' ' + new Date(m.created_at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })));
   }));
   if (n !== seq) return;
   if (!fresh) return box.replaceChildren(...items);
@@ -164,8 +204,12 @@ async function draw(fresh) {
   text.onkeydown = e => e.key === 'Enter' && send();
   const canPost = c.type !== 'channel' || c.owner === me.id;
   const back = btn('‹', backToList, 'q back-button'); back.title = 'Назад к чатам'; back.setAttribute('aria-label', 'Назад к чатам');
-  screen([back, h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), c.type !== 'direct' && c.owner === me.id && btn('Добавить', invite, 'q')],
-    items, canPost ? h('footer', {}, text, btn('🎤', e => record('voice', key, e.target), 'q'), btn('⭕', e => record('circle', key, e.target), 'q'), btn('➤', send)) : null);
+  const more = btn('⋮', () => { const close = sheet(c.type !== 'direct' && c.owner === me.id && btn('Добавить участника', () => { close(); invite(); }), btn(c.type === 'direct' || c.owner === me.id ? 'Удалить чат' : 'Покинуть чат', () => { close(); removeChat(c); }, 'danger')); }, 'back-button');
+  screen([back, av(c.other || { name: c.title }), h('b', { onclick: () => { if (c.other) { enterSubView(); viewProfile(c.other); } } }, c.title), more],
+    items, canPost ? h('footer', {}, icon('<path d="M6 6l12 12M18 6L6 18"/>', 'Отменить запись', () => rec?.cancel(), 'cancel'), text,
+      icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 'Голосовое', e => record('voice', key, e.currentTarget), 'rec'),
+      icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>', 'Кружок', e => record('circle', key, e.currentTarget), 'rec'),
+      icon('<path d="M12 19V5M6 11l6-6 6 6"/>', 'Отправить', send, 'send')) : null);
   box = app.querySelector('main'); box.scrollTop = box.scrollHeight;
 }
 // первое нажатие начинает запись, второе отправляет
@@ -173,12 +217,13 @@ async function record(kind, key, button) {
   if (rec) return rec.stop();
   const chat = open.id, stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === 'circle' && { facingMode: 'user', width: 480, height: 480 } });
   const r = new MediaRecorder(stream, { videoBitsPerSecond: 500000, audioBitsPerSecond: 64000 }), parts = []; let send = true;
-  const preview = kind === 'circle' && h('video', { srcObject: stream, muted: true, autoplay: true, playsInline: true }); if (preview) box.append(preview);
+  const preview = kind === 'circle' && h('video', { className: 'preview', srcObject: stream, muted: true, autoplay: true, playsInline: true }); if (preview) document.body.append(preview);
+  const began = Date.now();
   const timer = setTimeout(() => r.stop(), 60000);
   r.ondataavailable = e => parts.push(e.data);
-  r.onstop = async () => { clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); preview && preview.remove(); rec = null; button.textContent = kind === 'voice' ? '🎤' : '⭕'; if (!send) return;
+  r.onstop = async () => { clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); preview && preview.remove(); rec = null; button.classList.remove('on'); if (!send) return;
     const iv = rnd(), path = chat + '/' + crypto.randomUUID(), data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await new Blob(parts).arrayBuffer());
-    ok(await db.storage.from('media').upload(path, new Blob([data]), { contentType: 'application/octet-stream' })); ok(await db.from('messages').insert({ chat_id: chat, kind, mime: r.mimeType, iv: b64(iv), body: path })); if (open?.id === chat) draw(); };
-  rec = { stop: () => r.stop(), cancel: () => { send = false; r.stop(); } }; button.textContent = '⏹'; r.start();
+    ok(await db.storage.from('media').upload(path, new Blob([data]), { contentType: 'application/octet-stream' })); ok(await db.from('messages').insert({ chat_id: chat, kind, mime: r.mimeType + ';d=' + Math.max(1, Math.round((Date.now() - began) / 1000)), iv: b64(iv), body: path })); if (open?.id === chat) draw(); };
+  rec = { stop: () => r.stop(), cancel: () => { send = false; r.stop(); } }; button.classList.add('on'); r.start();
 }
 start();
