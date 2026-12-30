@@ -1,5 +1,6 @@
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY), app = document.getElementById('app');
 let me, priv, open = null, seq = 0; const media = {};
+let selected = null, actionBar = null;
 const themes = { light: 'Светлая', dark: 'Тёмная', lavender: 'Лавандовая', sea: 'Морская' };
 function setTheme(theme) { const value = themes[theme] ? theme : 'light'; document.body.dataset.theme = value; localStorage.setItem('krug-theme', value); }
 setTheme(localStorage.getItem('krug-theme') || 'light');
@@ -8,7 +9,7 @@ function h(tag, props = {}, ...kids) { const e = Object.assign(document.createEl
 const btn = (t, onclick, className = '') => h('button', { onclick, className, type: 'button' }, t);
 const av = p => p?.avatar ? h('img', { className: 'av', src: p.avatar, alt: '' }) : h('div', { className: 'av' }, (p?.name || p?.username || '#')[0].toUpperCase());
 const ok = r => { if (r.error) { toast(r.error.message); throw r.error; } return r.data; };
-const screen = (head, body, foot) => app.replaceChildren(h('header', {}, head), h('main', {}, body), foot || '');
+const screen = (head, body, foot) => { unselect(); app.replaceChildren(h('header', {}, head), h('main', {}, body), foot || ''); };
 function enterSubView() {
   if (!history.state?.krugHome && !history.state?.krugSub) history.pushState({ krugHome: true }, '', location.href);
   history.pushState({ krugSub: true }, '', location.href);
@@ -53,11 +54,47 @@ async function removeChat(c) {
   else ok(await db.from('members').delete().match({ chat_id: c.id, user_id: me.id }));
   backToList();
 }
-function messageMenu(m, canDelete) {
-  const close = sheet(h('div', { className: 'emojis' }, ['❤️', '👍', '😂', '🔥', '😢'].map(e => btn(e, async () => { close();
-      const mine = m.reactions.find(r => r.user_id === me.id);
-      ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); }))),
-    canDelete && btn('🗑 Удалить сообщение', async () => { close(); if (m.kind !== 'text') await removeFiles([m.body]); ok(await db.from('messages').delete().eq('id', m.id).select().single()); draw(); }, 'danger'));
+function unselect() { selected = null; actionBar?.remove(); actionBar = null; document.querySelector('.msg.sel')?.classList.remove('sel'); }
+document.addEventListener('keydown', e => e.key === 'Escape' && unselect());
+function select(node, m, text, canDelete) {
+  unselect(); selected = m.id; node.classList.add('sel');
+  const act = (label, run, cls) => btn(label, () => { unselect(); run(); }, cls);
+  const react = e => act(e, async () => { const mine = m.reactions.find(r => r.user_id === me.id);
+    ok(mine?.emoji === e ? await db.from('reactions').delete().match({ message_id: m.id, user_id: me.id }) : await db.from('reactions').upsert({ message_id: m.id, user_id: me.id, emoji: e })); draw(); });
+  actionBar = h('div', { className: 'actions' },
+    h('div', {}, btn('✕', unselect), text != null && act('📋 Копировать', async () => { await navigator.clipboard.writeText(text); toast('Скопировано'); }),
+      act('↪ Переслать', () => forward(m)),
+      canDelete && act('🗑 Удалить', async () => { if (!await ask('Удалить сообщение?', { text: 'Оно исчезнет у всех.', yes: 'Удалить', danger: true })) return;
+        if (m.kind !== 'text') await removeFiles([m.body]); ok(await db.from('messages').delete().eq('id', m.id).select().single()); draw(); }, 'danger')),
+    h('div', {}, ['❤️', '👍', '😂', '🔥', '😢'].map(react)));
+  document.body.append(actionBar);
+}
+// правая кнопка мыши или долгое нажатие на телефоне
+function selectable(node, run) {
+  let timer; const stop = () => clearTimeout(timer);
+  node.oncontextmenu = e => { e.preventDefault(); stop(); run(); };
+  node.ontouchstart = () => { stop(); timer = setTimeout(run, 450); };
+  node.ontouchend = node.ontouchmove = node.ontouchcancel = stop;
+  return node;
+}
+async function forward(m) {
+  const from = await chatKey(open.members.find(x => x.user_id === me.id));
+  const chats = ok(await db.from('chats').select('*, members(key,iv,wpub,user_id, profiles!members_user_id_fkey(*))')).filter(c => c.type !== 'channel' || c.owner === me.id);
+  const close = sheet(h('h2', {}, 'Переслать в…'), chats.map(c => {
+    const other = c.type === 'direct' && c.members.find(x => x.user_id !== me.id)?.profiles;
+    const title = other ? other.name || other.username : c.title;
+    return btn(title, async () => {
+      close();
+      const key = await chatKey(c.members.find(x => x.user_id === me.id));
+      const data = m.kind === 'text' ? un(m.body) : await ok(await db.storage.from('media').download(m.body)).arrayBuffer();
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(m.iv) }, from, data);
+      const iv = rnd(), enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+      let body = b64(m.kind === 'text' ? enc : new ArrayBuffer(0));
+      if (m.kind !== 'text') { body = c.id + '/' + crypto.randomUUID(); ok(await db.storage.from('media').upload(body, new Blob([enc]), { contentType: 'application/octet-stream' })); }
+      ok(await db.from('messages').insert({ chat_id: c.id, kind: m.kind, mime: m.mime, iv: b64(iv), body }));
+      toast('Переслано: ' + title); if (open?.id === c.id) draw();
+    });
+  }), btn('Отмена', () => close()));
 }
 
 // --- шифрование ---
@@ -192,9 +229,10 @@ async function draw(fresh) {
         content = player(m.kind, media[m.id], m.mime, m.id); }
     } catch { content = 'Не удалось расшифровать'; }
     const counts = {}; m.reactions.forEach(r => counts[r.emoji] = (counts[r.emoji] || 0) + 1);
-    return h('div', { className: 'msg' + (m.sender === me.id ? ' me' : '') + (m.kind === 'circle' ? ' round' : ''), onclick: () => messageMenu(m, m.sender === me.id || c.owner === me.id) },
+    const node = h('div', { className: 'msg' + (m.sender === me.id ? ' me' : '') + (m.kind === 'circle' ? ' round' : '') + (selected === m.id ? ' sel' : '') },
       c.type === 'group' && m.sender !== me.id && h('b', {}, m.profiles.name || m.profiles.username), content,
       h('small', {}, Object.entries(counts).map(([e, k]) => e + (k > 1 ? k : '')).join(' ') + ' ' + new Date(m.created_at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })));
+    return selectable(node, () => select(node, m, m.kind === 'text' && content !== 'Не удалось расшифровать' ? content : null, m.sender === me.id || c.owner === me.id));
   }));
   if (n !== seq) return;
   if (!fresh) return box.replaceChildren(...items);
